@@ -1,5 +1,7 @@
 # Tecra 8200 brightness: Fn+F7 / Fn+F8 on Windows 98
 
+[![Build](https://github.com/bialasik/tecra-8200-brightness-fn-f7-f8/actions/workflows/build.yml/badge.svg)](https://github.com/bialasik/tecra-8200-brightness-fn-f7-f8/actions/workflows/build.yml)
+
 `BRIGHT.EXE` is a 6 KB background program for the Toshiba Tecra 8200. It lets you change the
 LCD backlight with **Fn+F7 (darker)** and **Fn+F8 (brighter)** on Windows 98 without
 Toshiba's utilities. It has 8 levels, no visible window and no installer.
@@ -14,14 +16,20 @@ that the machine's ACPI tables use.
 
 It does not depend on any graphics driver and works with the original Trident driver too.
 
+## Download
+
+Get `BRIGHT.EXE` from the
+[latest release](https://github.com/bialasik/tecra-8200-brightness-fn-f7-f8/releases/latest).
+`BRIGHT.EXE.sha256` next to it holds its SHA-256 checksum.
+
 ## Install
 
-1. Copy `BRIGHT.EXE` to `C:\WINDOWS\BRIGHT.EXE`.
-2. Run `regedit /s bright.reg` to start it at every logon. It adds `Bright` under
-   `HKLM\Software\Microsoft\Windows\CurrentVersion\Run`.
-3. Start it once by hand, or log on again.
+1. Copy `BRIGHT.EXE` to any folder, e.g. `C:\BRIGHT\BRIGHT.EXE`.
+2. Put a shortcut to it in the Startup folder (`C:\WINDOWS\Start Menu\Programs\StartUp`):
+   drag `BRIGHT.EXE` there with the right mouse button and choose "Create Shortcut(s) Here".
+3. Start it once by double-clicking, or log on again.
 
-To uninstall, run `BRIGHT /q`, then `regedit /s unbright.reg`, and delete the file.
+To uninstall, run `BRIGHT /q`, then delete the shortcut and the file.
 
 ## Usage
 
@@ -49,6 +57,10 @@ make            # build/bright.exe, checked by tools/pecheck.py for Windows 98 c
 ```
 
 The program does not use the C runtime and imports only `kernel32.dll` and `user32.dll`.
+
+GitHub Actions builds every push the same way (macOS runner, `brew install mingw-w64`) and keeps
+`BRIGHT.EXE` as a workflow artifact. Pushing a version tag such as `v1.2.3` also publishes a
+release with `BRIGHT.EXE` and its checksum. Tags such as `v1.2.3-rc.1` create prereleases.
 
 ## Cost
 

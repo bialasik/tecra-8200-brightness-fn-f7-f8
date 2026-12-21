@@ -1,0 +1,62 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install cross compiler
+        run: brew install mingw-w64
+
+      - name: Build and check for Windows 98
+        run: make
+
+      - name: Collect files
+        run: |
+          mkdir -p dist
+          cp build/bright.exe dist/BRIGHT.EXE
+          cd dist && shasum -a 256 BRIGHT.EXE > BRIGHT.EXE.sha256 && cat BRIGHT.EXE.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BRIGHT
+          path: dist/
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BRIGHT
+          path: dist
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$ ]]
+          flags=()
+          if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" dist/BRIGHT.EXE dist/BRIGHT.EXE.sha256 \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "BRIGHT $TAG" "${flags[@]}"
