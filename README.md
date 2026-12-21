@@ -1,0 +1,90 @@
+# Tecra 8200 brightness: Fn+F7 / Fn+F8 on Windows 98
+
+`BRIGHT.EXE` is a 6 KB background program for the Toshiba Tecra 8200. It lets you change the
+LCD backlight with **Fn+F7 (darker)** and **Fn+F8 (brighter)** on Windows 98 without
+Toshiba's utilities. It has 8 levels, no visible window and no installer.
+
+## Why
+
+Windows 98 SE runs the Tecra 8200 in ACPI mode. The BIOS then leaves the Fn hotkeys to the
+OS driver of Toshiba's `TOS6200` ACPI device, which Windows 98 does not have (it shows up as
+"Unknown device"). The Fn keys report a key code and nothing else happens. `BRIGHT.EXE`
+picks up that code and sets the brightness through the same Toshiba BIOS interface (HCI)
+that the machine's ACPI tables use.
+
+It does not depend on any graphics driver and works with the original Trident driver too.
+
+## Install
+
+1. Copy `BRIGHT.EXE` to `C:\WINDOWS\BRIGHT.EXE`.
+2. Run `regedit /s bright.reg` to start it at every logon. It adds `Bright` under
+   `HKLM\Software\Microsoft\Windows\CurrentVersion\Run`.
+3. Start it once by hand, or log on again.
+
+To uninstall, run `BRIGHT /q`, then `regedit /s unbright.reg`, and delete the file.
+
+## Usage
+
+| Command | What it does |
+| --- | --- |
+| `BRIGHT` | runs in the background (single instance): Fn+F7 darker, Fn+F8 brighter |
+| `BRIGHT /k DN UP` | the same with other keys, as hex scan codes (e.g. `/k 40 41` for Fn+F6 / Fn+F7) |
+| `BRIGHT /q` | stops the background instance |
+| `BRIGHT /g [file]` | shows the current level (0–7); the exit code is the level |
+| `BRIGHT /s N [file]` | sets level N (0–7) |
+| `BRIGHT /w file sec [c]` | diagnostics: logs the Fn key codes and BIOS event bytes for `sec` seconds |
+
+Without a file, `/g` and `/s` show the result in a message box.
+
+The program checks the BIOS signature (`TECRA8200` and `TOSHIBA`) before it touches anything.
+On another computer it exits with code 253 and changes nothing.
+
+## Building
+
+Requires the MinGW-w64 i686 cross compiler (`i686-w64-mingw32-gcc`) and Python 3, e.g.
+`brew install mingw-w64` on macOS.
+
+```sh
+make            # build/bright.exe, checked by tools/pecheck.py for Windows 98 compatibility
+```
+
+The program does not use the C runtime and imports only `kernel32.dll` and `user32.dll`.
+
+## Cost
+
+In the background the program wakes up every 100 ms and reads one byte of BIOS memory. It
+does not call the BIOS until you press one of its keys. Quake 3 Arena Demo, `timedemo demo001`,
+640×480 window, runs alternating with and without the program:
+
+| Run | with BRIGHT.EXE | without |
+| --- | --- | --- |
+| 1 | 57.5 fps | 57.6 fps |
+| 2 | 57.5 fps | 57.5 fps |
+| 3 | 57.5 fps | 57.6 fps |
+
+The difference is within the game's 0.1 fps resolution.
+
+## Limitations
+
+- Tested on one Tecra 8200 with BIOS 1.50 under Windows 98 SE.
+- The program shares a BIOS mailbox with the ACPI interpreter. If the two collide, one key
+  press may be ignored. This is very unlikely and harmless, but not measured. See
+  [docs/technical-notes.md](docs/technical-notes.md).
+- Not checked yet: whether the BIOS keeps the level across a reboot, resume from standby or
+  switching between AC and battery. The program always starts from the current level.
+
+## Plans
+
+- A version without polling: a small WDM driver for the `TOS6200` device that ACPI wakes up
+  on Fn presses. It would have zero idle cost. The trade-off: once the BIOS sends Fn events to
+  that device, it also sends SelectBay events there. Hot-swapping a bay device would then go
+  unnoticed until a restart.
+
+## How it works
+
+[docs/technical-notes.md](docs/technical-notes.md) describes the BIOS interface found in the
+Tecra's DSDT and the key codes measured on the machine. It also covers the program's design.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

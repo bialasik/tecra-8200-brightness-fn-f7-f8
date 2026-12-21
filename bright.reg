@@ -1,0 +1,7 @@
+REGEDIT4
+
+; BRIGHT.EXE (bright.c): LCD backlight brightness with Fn+F7 / Fn+F8 on the Tecra 8200.
+; Starts the program at every logon. Copy BRIGHT.EXE to C:\WINDOWS first. See README.md.
+
+[HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Run]
+"Bright"="C:\\WINDOWS\\BRIGHT.EXE"

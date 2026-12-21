@@ -1,0 +1,6 @@
+REGEDIT4
+
+; Removes the autostart entry added by bright.reg. Stop a running copy with BRIGHT /q.
+
+[HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Run]
+"Bright"=-
