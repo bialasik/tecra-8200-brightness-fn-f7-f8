@@ -65,6 +65,7 @@ Measured with `BRIGHT /w` (**certain**):
 | Fn+F6 | 0x40 | 0xC0 |
 | Fn+F7 | 0x41 | 0xC1 |
 | Fn+F8 | 0x42 | 0xC2 |
+| Fn+F9 | 0x43 | 0xC3 (likely, not logged) |
 
 - Holding a key for 3 s gives one make code and one break code, with no repeats.
 - F8 without Fn does not change HKCD.
@@ -102,6 +103,41 @@ HCI 0x2A takes and returns the level in bits 15..13: 8 levels, from 0x0000 to 0x
 - **Why a Win32 program can do this:** Windows 98 maps the first megabyte of the system VM at
   linear addresses equal to the physical ones. Win32 programs may access it and write to port
   0xB2. A read from the program matches a read of physical memory through a VxD (**certain**).
+
+## Display stretch (Fn+F9)
+
+Notes from 25 December 2026. The code is in `stretch.c` and independent of the brightness code.
+
+### Video BIOS function
+
+The Trident video BIOS (1.60) of the Tecra 8200 has a function for the stretch. It was found by
+reading the BIOS and then run in an emulator with modelled VGA ports before it was used on the
+machine.
+
+| INT 10h | Value |
+| --- | --- |
+| AX | 0x120C |
+| BL | 0x14 |
+| BH | 0 = read, 1 = set |
+| CL bit 0 | for BH = 1: 1 = stretch, 0 = center |
+| returns | AX = 0, CL bit 0 = current state |
+
+- The state is bit 0 of graphics register 0x5D (port 0x3CE). The BIOS checks it at every mode
+  set. At power-on it asks the system BIOS for the SETUP value (INT 15h AX = 0x5F05).
+- The function reprograms the panel at once, without a mode set (**certain**): registers
+  GR52/GR53 change from 0xA0 (center) to 0xA3 (stretch).
+- In 640×480 and 800×600 it also writes other panel timings to the shadow CRTC registers, so
+  setting GR52/GR53 alone would not be enough (**likely**, from the emulator).
+- The choice survives mode changes (**certain**): it was still on after a 640×480 game returned
+  to the 1024×768 desktop.
+- Turning it off restores the previous register values (**certain**, compared on the desktop).
+
+### Calling it from Win32
+
+`stretch.c` uses DPMI function 0x0300 (simulate real mode interrupt) through `VxDCall`
+0x002A0029, the DPMI entry that VWIN32 offers to Win32 code. The BIOS then runs in the system
+VM. The register structure is passed as a 16:16 pointer from `MapLS`. The call is made under the
+Win16 lock, which GDI and DirectDraw also hold while they use the graphics chip.
 
 ## Cost
 

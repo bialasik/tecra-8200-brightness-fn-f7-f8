@@ -12,11 +12,13 @@
  * same. Windows 98 maps the first megabyte of the system VM at linear addresses equal to the
  * physical ones and lets Win32 programs access it and port 0xB2.
  *
- *   BRIGHT                 run in the background (single instance): Fn+F7 darker, Fn+F8 brighter
- *   BRIGHT /k DN UP        the same with other keys (hex scan codes, F6 = 40)
+ *   BRIGHT                 run in the background (single instance): Fn+F7 darker, Fn+F8 brighter,
+ *                          Fn+F9 display stretch on/off (stretch.c)
+ *   BRIGHT /k DN UP [ST]   the same with other keys (hex scan codes, F6 = 40)
  *   BRIGHT /q              stop the instance running in the background
  *   BRIGHT /g [file]       read the brightness; exit code = level 0..7, 255 = HCI error
  *   BRIGHT /s N [file]     set level N (0..7)
+ *   BRIGHT /e [0|1] [file] read or set the display stretch; exit code = state 0/1, 255 = error
  *   BRIGHT /w file sec [c] diagnostics: log changes of HKCD, the event bytes and the mailbox
  *                          for sec seconds; does not modify BIOS memory (apart from HCI GET
  *                          calls); with c, clears HKCD after every read (shows key repeats)
@@ -27,6 +29,7 @@
  */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "stretch.h"
 
 #define HCI_GET            0xFE00u
 #define HCI_SET            0xFF00u
@@ -59,7 +62,7 @@ int memcmp(const void *a, const void *b, unsigned int n)
     return 0;
 }
 
-static BYTE key_dn = 0x41, key_up = 0x42;     /* F7, F8 */
+static BYTE key_dn = 0x41, key_up = 0x42, key_st = 0x43;     /* F7, F8, F9 */
 static HANDLE outf = INVALID_HANDLE_VALUE;
 
 /* The HCI mailbox at 0xEE800 is only known for the Tecra 8200 (BIOS 1.50); on another
@@ -138,9 +141,49 @@ static void step(int d)
         set_level(lvl);
 }
 
+/* The BIOS forgets the choice at power-off, so it is kept in BRIGHT.INI next to the program.
+ * Without the entry (Fn+F9 never used) the BIOS SETUP value stays in force. */
+static const char *ini_path(void)
+{
+    static char path[MAX_PATH];
+    DWORD n = GetModuleFileNameA(NULL, path, MAX_PATH - 4);
+
+    while (n && path[n - 1] != '\\')
+        n--;
+    lstrcpynA(path + n, "BRIGHT.INI", (int)(MAX_PATH - n));
+    return path;
+}
+
+static void toggle_stretch(void)
+{
+    int on = stretch_get();
+
+    if (on < 0)
+        return;
+    on = stretch_set(!on);
+    if (on >= 0)
+        WritePrivateProfileStringA("bright", "stretch", on ? "1" : "0", ini_path());
+}
+
+static void restore_stretch(void)
+{
+    int want = (int)GetPrivateProfileIntA("bright", "stretch", -1, ini_path());
+
+    if (want >= 0 && stretch_get() == !want)
+        stretch_set(want);
+}
+
+static void key_action(BYTE key)
+{
+    if (key == key_st)
+        toggle_stretch();
+    else
+        step(key == key_up ? 1 : -1);
+}
+
 /* HKCD receives a make code (e.g. 0x41) and a break code (0xC1); the BIOS does not repeat
  * the code while the key is held. A press often lasts 80-100 ms, so with a read every 100 ms
- * the make code may already be overwritten. A step is taken on a make code, or on a break code
+ * the make code may already be overwritten. An action is taken on a make code, or on a break code
  * that was not preceded by a handled make code of the same key. Other codes (e.g. Fn+F5) are
  * left alone. */
 static void poll_key(void)
@@ -148,15 +191,15 @@ static void poll_key(void)
     static BYTE held;
     BYTE k = HKCD, key = k & 0x7F;
 
-    if (!k || (key != key_dn && key != key_up))
+    if (!k || (key != key_dn && key != key_up && key != key_st))
         return;
     HKCD = 0;
     if (k & 0x80) {
         if (held != key)
-            step(key == key_up ? 1 : -1);
+            key_action(key);
         held = 0;
     } else {
-        step(key == key_up ? 1 : -1);
+        key_action(key);
         held = key;
     }
 }
@@ -195,6 +238,7 @@ static int resident(void)
     h = CreateWindowA(WNDCLASS_NAME, "Bright", 0, 0, 0, 0, 0, NULL, NULL, wc.hInstance, NULL);
     if (!h)
         return 2;
+    restore_stretch();
     /* The work takes microseconds; higher priority so the keys also work during games. */
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
     if (!SetTimer(h, 1, 100, NULL))
@@ -343,6 +387,18 @@ void WinMainCRTStartup(void)
             say("set %lu: status %08lx, now level %d (OECX %08lx)\r\n", num(b, 10), st, lvl, raw);
             code = st ? 255 : 0;
             goto end;
+        case 'e':
+            b = next_arg(&p);
+            if (b && (*b == '0' || *b == '1') && !b[1]) {
+                open_out(next_arg(&p));
+                lvl = stretch_set(*b - '0');
+            } else {
+                open_out(b);
+                lvl = stretch_get();
+            }
+            say("display stretch: %s\r\n", lvl < 0 ? "error" : lvl ? "on" : "off");
+            code = lvl < 0 ? 255 : lvl;
+            goto end;
         case 'w':
             open_out(next_arg(&p));
             b = next_arg(&p);
@@ -358,6 +414,9 @@ void WinMainCRTStartup(void)
             }
             key_dn = (BYTE)num(a, 16);
             key_up = (BYTE)num(b, 16);
+            a = next_arg(&p);
+            if (a)
+                key_st = (BYTE)num(a, 16);
             break;
         default:
             code = 254;

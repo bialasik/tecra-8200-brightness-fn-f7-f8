@@ -1,4 +1,4 @@
-# BRIGHT.EXE: LCD backlight brightness with Fn+F7 / Fn+F8 (Toshiba Tecra 8200, Windows 98).
+# BRIGHT.EXE: LCD backlight brightness with Fn+F7 / Fn+F8, display stretch with Fn+F9 (Toshiba Tecra 8200, Windows 98).
 # MinGW-w64 i686 cross compiler, no C runtime.
 #
 #   make          builds build/bright.exe and checks it (tools/pecheck.py)
@@ -24,10 +24,10 @@ EXE     := build/bright.exe
 
 all: $(EXE) check
 
-build/%.o: %.c | build
+build/%.o: %.c stretch.h | build
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(EXE): build/bright.o
+$(EXE): build/bright.o build/stretch.o
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 	$(PYTHON) tools/pecheck.py fixup $@
 

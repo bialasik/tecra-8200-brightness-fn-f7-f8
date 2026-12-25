@@ -1,10 +1,14 @@
-# Tecra 8200 brightness: Fn+F7 / Fn+F8 on Windows 98
+# Tecra 8200 brightness (Fn+F7 / Fn+F8) and display stretch (Fn+F9) on Windows 98
 
 [![Build](https://github.com/bialasik/tecra-8200-brightness-fn-f7-f8/actions/workflows/build.yml/badge.svg)](https://github.com/bialasik/tecra-8200-brightness-fn-f7-f8/actions/workflows/build.yml)
 
-`BRIGHT.EXE` is a 6 KB background program for the Toshiba Tecra 8200. It lets you change the
+`BRIGHT.EXE` is an 8 KB background program for the Toshiba Tecra 8200. It lets you change the
 LCD backlight with **Fn+F7 (darker)** and **Fn+F8 (brighter)** on Windows 98 without
 Toshiba's utilities. It has 8 levels, no visible window and no installer.
+
+**Fn+F9** turns the LCD display stretch on and off: whether a game or program that runs below
+1024×768 fills the panel or is shown centered with a black border. It works at any time, also
+in the middle of a full-screen game.
 
 ## Why
 
@@ -14,7 +18,8 @@ OS driver of Toshiba's `TOS6200` ACPI device, which Windows 98 does not have (it
 picks up that code and sets the brightness through the same Toshiba BIOS interface (HCI)
 that the machine's ACPI tables use.
 
-It does not depend on any graphics driver and works with the original Trident driver too.
+It does not depend on any graphics driver and works with the original Trident driver too. The
+display stretch goes through the laptop's video BIOS.
 
 ## Download
 
@@ -29,20 +34,27 @@ Get `BRIGHT.EXE` from the
    drag `BRIGHT.EXE` there with the right mouse button and choose "Create Shortcut(s) Here".
 3. Start it once by double-clicking, or log on again.
 
-To uninstall, run `BRIGHT /q`, then delete the shortcut and the file.
+To update, run `BRIGHT /q`, replace `BRIGHT.EXE` and start it again.
+
+To uninstall, run `BRIGHT /q`, then delete the shortcut, `BRIGHT.EXE` and `BRIGHT.INI`.
 
 ## Usage
 
 | Command | What it does |
 | --- | --- |
-| `BRIGHT` | runs in the background (single instance): Fn+F7 darker, Fn+F8 brighter |
-| `BRIGHT /k DN UP` | the same with other keys, as hex scan codes (e.g. `/k 40 41` for Fn+F6 / Fn+F7) |
+| `BRIGHT` | runs in the background (single instance): Fn+F7 darker, Fn+F8 brighter, Fn+F9 display stretch on/off |
+| `BRIGHT /k DN UP [ST]` | the same with other keys, as hex scan codes (e.g. `/k 40 41` for Fn+F6 / Fn+F7); `ST` is the stretch key |
 | `BRIGHT /q` | stops the background instance |
 | `BRIGHT /g [file]` | shows the current level (0–7); the exit code is the level |
 | `BRIGHT /s N [file]` | sets level N (0–7) |
+| `BRIGHT /e [0\|1] [file]` | shows the display stretch or sets it (1 = on, 0 = off); the exit code is the state |
 | `BRIGHT /w file sec [c]` | diagnostics: logs the Fn key codes and BIOS event bytes for `sec` seconds |
 
-Without a file, `/g` and `/s` show the result in a message box.
+Without a file, `/g`, `/s` and `/e` show the result in a message box.
+
+After the first Fn+F9 the program keeps the choice in `BRIGHT.INI` next to `BRIGHT.EXE` and
+applies it at every start. Until then the value from the BIOS SETUP stays in force. Delete
+`BRIGHT.INI` to go back to it. `/e` does not change the file.
 
 The program checks the BIOS signature (`TECRA8200` and `TOSHIBA`) before it touches anything.
 On another computer it exits with code 253 and changes nothing.
@@ -76,12 +88,17 @@ does not call the BIOS until you press one of its keys. Quake 3 Arena Demo, `tim
 
 The difference is within the game's 0.1 fps resolution.
 
+The display stretch is done by the panel output of the graphics chip. The same demo in 640×480
+full screen ran at 62.4 and 61.8 fps with it, 62.5 and 62.7 fps without.
+
 ## Limitations
 
 - Tested on one Tecra 8200 with BIOS 1.50 under Windows 98 SE.
 - The program shares a BIOS mailbox with the ACPI interpreter. If the two collide, one key
   press may be ignored. This is very unlikely and harmless, but not measured. See
   [docs/technical-notes.md](docs/technical-notes.md).
+- Not checked yet: the display stretch in a full-screen MS-DOS window and after resume from
+  standby.
 - Not checked yet: whether the BIOS keeps the level across a reboot, resume from standby or
   switching between AC and battery. The program always starts from the current level.
 
